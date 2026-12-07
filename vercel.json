@@ -1,0 +1,9 @@
+{
+  "crons": [
+    { "path": "/api/cron/scrape/slot", "schedule": "0 0 * * *" },
+    { "path": "/api/cron/scrape/gacor", "schedule": "2 0 * * *" },
+    { "path": "/api/cron/scrape/maxwin", "schedule": "4 0 * * *" },
+    { "path": "/api/cron/scrape/toto", "schedule": "6 0 * * *" },
+    { "path": "/api/cron/scrape/aborsi", "schedule": "8 0 * * *" }
+  ]
+}

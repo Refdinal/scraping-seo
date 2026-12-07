@@ -1,0 +1,49 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAdminFromCookies, refreshSession } from '../lib/auth.js';
+
+export const prerender = false;
+const admin = await getAdminFromCookies(Astro.cookies) ?? await refreshSession(Astro.cookies);
+if (admin) return Astro.redirect('/');
+---
+<BaseLayout title="Admin Login | Padang Security Monitor">
+  <main class="grid min-h-screen place-items-center px-4 py-10">
+    <section class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xl shadow-slate-200/60 sm:p-9">
+      <div class="mb-8"><p class="text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">Padang security monitor</p><h1 class="mt-3 text-3xl font-bold tracking-tight text-slate-900">Login admin</h1><p class="mt-2 text-sm leading-6 text-slate-500">Masuk untuk melihat laporan monitoring dan menjalankan pencarian.</p></div>
+      <form id="loginForm" class="space-y-5">
+        <label class="block text-sm font-semibold text-slate-700">Email admin<input id="email" name="email" type="email" autocomplete="username" required maxlength="254" class="mt-2 block w-full rounded-lg border border-slate-300 px-3.5 py-3 font-normal text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="admin@example.com" /></label>
+        <label class="block text-sm font-semibold text-slate-700">Password<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024" class="mt-2 block w-full rounded-lg border border-slate-300 px-3.5 py-3 font-normal text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" placeholder="Masukkan password" /></label>
+        <p id="errorMessage" role="alert" class="hidden rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800"></p>
+        <button id="submitButton" type="submit" class="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-200">Masuk ke dashboard</button>
+      </form>
+      <p class="mt-6 text-center text-xs leading-5 text-slate-400">Area terbatas untuk administrator yang berwenang.</p>
+    </section>
+  </main>
+  <script lang="ts">
+    const form = document.querySelector('#loginForm');
+    const errorBox = document.querySelector('#errorMessage');
+    const button = document.querySelector('#submitButton');
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      errorBox.classList.add('hidden');
+      button.disabled = true;
+      button.textContent = 'Memeriksa…';
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email: document.querySelector('#email').value, password: document.querySelector('#password').value }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Login gagal.');
+        location.assign('/');
+      } catch (error) {
+        errorBox.textContent = error instanceof Error ? error.message : String(error);
+        errorBox.classList.remove('hidden');
+        button.disabled = false;
+        button.textContent = 'Masuk ke dashboard';
+      }
+    });
+  </script>
+</BaseLayout>

@@ -1,0 +1,216 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAdminFromCookies, refreshSession } from '../lib/auth.js';
+
+export const prerender = false;
+const admin = await getAdminFromCookies(Astro.cookies) ?? await refreshSession(Astro.cookies);
+if (!admin) return Astro.redirect('/login');
+---
+<BaseLayout title="Dashboard | Padang Security Monitor">
+  <main class="min-h-screen px-4 py-6 sm:px-8 lg:px-12">
+    <div class="mx-auto max-w-7xl">
+      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-sm font-semibold uppercase tracking-[0.18em] text-blue-700">Security monitoring</p>
+          <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Laporan pencarian Google</h1>
+          <p class="mt-2 text-sm text-slate-500">Domain padang.go.id · Ringkasan hasil monitoring kata kunci</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">{admin.email}</span>
+          <button id="logoutButton" class="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Keluar</button>
+        </div>
+      </header>
+
+      <section class="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900">Filter laporan</h2>
+            <p class="mt-1 text-sm text-slate-500">Pilih rentang tanggal untuk menggabungkan statistik dari seluruh snapshot.</p>
+          </div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label class="text-sm font-medium text-slate-700">Dari tanggal<input id="fromDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
+            <label class="text-sm font-medium text-slate-700">Sampai tanggal<input id="toDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
+            <button id="filterButton" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Tampilkan</button>
+            <button id="scrapeButton" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Jalankan scraping</button>
+          </div>
+        </div>
+        <p id="notice" role="status" class="mt-4 hidden rounded-lg px-4 py-3 text-sm"></p>
+      </section>
+
+      <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan temuan">
+        <article class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm"><p class="text-sm text-emerald-700">Temuan web</p><p id="totalWeb" class="mt-2 text-3xl font-bold text-emerald-800">—</p></article>
+        <article class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm"><p class="text-sm text-emerald-700">Temuan gambar</p><p id="totalImage" class="mt-2 text-3xl font-bold text-emerald-800">—</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Snapshot</p><p id="runCount" class="mt-2 text-3xl font-bold text-slate-900">—</p></article>
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Estimasi Google</p><p id="estimateCount" class="mt-2 text-3xl font-bold text-slate-900">—</p></article>
+      </section>
+
+      <div class="mb-7 grid gap-4 lg:grid-cols-2">
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <h2 class="mb-1 text-lg font-semibold text-slate-900">Statistik kata kunci</h2>
+          <p class="mb-4 text-sm text-slate-500">Jumlah temuan per kata kunci.</p>
+          <div id="keywordStats" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
+        </section>
+      </div>
+
+      <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div><h2 class="text-lg font-semibold text-slate-900">Penilaian snapshot</h2><p class="mt-1 text-sm text-slate-500">Klik baris untuk masuk ke penilaian dan hapus hasil yang bukan temuan.</p></div>
+          <a id="exportLink" href="/laporan" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100">Buka laporan cetak</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3 font-semibold">Tanggal & waktu</th><th class="px-5 py-3 font-semibold">Status</th><th class="px-5 py-3 font-semibold">Temuan web</th><th class="px-5 py-3 font-semibold">Temuan gambar</th><th class="px-5 py-3 font-semibold">Aksi</th></tr></thead>
+            <tbody id="runsTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div id="emptyState" class="hidden px-6 py-12 text-center"><p class="font-semibold text-slate-700">Belum ada snapshot dalam rentang ini.</p><p class="mt-1 text-sm text-slate-500">Jalankan scraping untuk membuat laporan pertama.</p></div>
+        <p id="tableFootnote" class="px-5 py-3 text-xs text-slate-400 sm:px-6"></p>
+      </section>
+      <footer class="py-6 text-center text-xs text-slate-400">Laporan keamanan siber · Asia/Jakarta (WIB)</footer>
+    </div>
+  </main>
+
+  <script lang="ts">
+    const keywords = ['slot', 'gacor', 'maxwin', 'toto', 'aborsi'];
+    const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+    const numberFormatter = new Intl.NumberFormat('id-ID');
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    const fromInput = document.querySelector('#fromDate');
+    const toInput = document.querySelector('#toDate');
+    const notice = document.querySelector('#notice');
+    let lastReport = null;
+
+    fromInput.value = today;
+    toInput.value = today;
+
+    function showNotice(message, kind = 'info') {
+      notice.textContent = message;
+      notice.className = `mt-4 rounded-lg px-4 py-3 text-sm ${kind === 'error' ? 'bg-rose-50 text-rose-800' : kind === 'success' ? 'bg-emerald-50 text-emerald-800' : 'bg-blue-50 text-blue-800'}`;
+    }
+
+    async function api(url, options = {}) {
+      let response = await fetch(url, { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+      if (response.status === 401 && !url.startsWith('/api/auth/')) {
+        const refreshed = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' });
+        if (refreshed.ok) response = await fetch(url, { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
+      }
+      if (response.status === 401) location.assign('/login');
+      return response;
+    }
+
+    function statusBadge(status) {
+      const styles = { completed: 'bg-emerald-50 text-emerald-700', partial: 'bg-amber-50 text-amber-800', failed: 'bg-rose-50 text-rose-700', running: 'bg-blue-50 text-blue-700' };
+      const labels = { completed: 'Selesai', partial: 'Sebagian', failed: 'Gagal', running: 'Berjalan' };
+      return `<span class="rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status] ?? 'bg-slate-100 text-slate-600'}">${labels[status] ?? status}</span>`;
+    }
+
+    function renderReport(report) {
+      lastReport = report;
+      document.querySelector('#totalWeb').textContent = numberFormatter.format(Number(report.totals.web_count));
+      document.querySelector('#totalImage').textContent = numberFormatter.format(Number(report.totals.image_count));
+      document.querySelector('#runCount').textContent = numberFormatter.format(Number(report.totals.run_count));
+      document.querySelector('#estimateCount').textContent = numberFormatter.format(Number(report.totals.web_google_estimate));
+
+      const byKeyword = new Map(report.byKeyword.map((entry) => [entry.keyword, entry]));
+      document.querySelector('#keywordStats').innerHTML = keywords.map((keyword) => {
+        const entry = byKeyword.get(keyword) ?? { count: 0 };
+        return `
+        <article class="rounded-xl bg-slate-50 p-4"><span class="text-sm font-medium text-slate-600">${keyword}</span>
+          <p class="mt-1 text-2xl font-bold text-emerald-700">${numberFormatter.format(Number(entry.count))} <span class="text-xs font-normal text-slate-400">temuan</span></p></article>`;
+      }).join('');
+
+      const body = document.querySelector('#runsTable');
+      document.querySelector('#emptyState').classList.toggle('hidden', report.runs.length !== 0);
+      document.querySelector('#tableFootnote').textContent = report.runs.length === 200 ? 'Menampilkan maksimal 200 snapshot terbaru untuk rentang ini.' : `${report.runs.length} snapshot ditampilkan.`;
+      body.innerHTML = report.runs.map((run) => `
+        <tr data-row="${run.id}" class="cursor-pointer hover:bg-blue-50/60">
+          <td class="whitespace-nowrap px-5 py-4 font-medium text-slate-800">${dateFormatter.format(new Date(run.started_at))}<span class="mt-1 block text-xs text-slate-400">ID #${run.id} · klik untuk penilaian</span></td>
+          <td class="px-5 py-4">${statusBadge(run.status)}</td>
+          <td class="px-5 py-4 tabular-nums font-semibold text-emerald-700">${numberFormatter.format(run.web_count)}</td>
+          <td class="px-5 py-4 tabular-nums font-semibold text-emerald-700">${numberFormatter.format(run.image_count)}</td>
+          <td class="whitespace-nowrap px-5 py-4"><div class="flex gap-2"><button data-review="${run.id}" class="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700">Nilai</button><button data-delete="${run.id}" class="rounded-md border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Hapus</button></div></td>
+        </tr>
+      `).join('');
+    }
+
+    async function loadReports() {
+      const button = document.querySelector('#filterButton');
+      button.disabled = true;
+      button.textContent = 'Memuat…';
+      try {
+        const query = new URLSearchParams({ from: fromInput.value, to: toInput.value });
+        const response = await api(`/api/reports?${query}`);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Gagal memuat data.');
+        renderReport(data);
+        showNotice(`Statistik ${data.from} sampai ${data.to} berhasil dimuat.`, 'success');
+      } catch (error) {
+        showNotice(error instanceof Error ? error.message : String(error), 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Tampilkan';
+      }
+    }
+
+    async function runScrape() {
+      const button = document.querySelector('#scrapeButton');
+      button.disabled = true;
+      button.textContent = 'Sedang mencari…';
+      showNotice('Scraping web dan gambar sedang berjalan. Proses dapat memerlukan waktu hingga beberapa menit.');
+      try {
+        const response = await api('/api/scrape', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Scraping gagal.');
+        showNotice(`Snapshot #${result.id} ${result.status === 'completed' ? 'selesai' : 'tersimpan dengan status ' + result.status}: ${numberFormatter.format(result.webCount)} hasil web dan ${numberFormatter.format(result.imageCount)} gambar.`, result.status === 'completed' ? 'success' : 'info');
+        await loadReports();
+      } catch (error) {
+        showNotice(error instanceof Error ? error.message : String(error), 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Jalankan scraping';
+      }
+    }
+
+    async function deleteRun(id) {
+      if (!confirm(`Hapus snapshot #${id} beserta semua hasil web dan gambar terkait? Tindakan ini tidak dapat dibatalkan.`)) return;
+      const response = await api(`/api/reports/${id}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Gagal menghapus snapshot.');
+      showNotice(`Snapshot #${id} dan hasil terkait berhasil dihapus.`, 'success');
+      await loadReports();
+    }
+
+    document.querySelector('#filterButton').addEventListener('click', loadReports);
+    document.querySelector('#scrapeButton').addEventListener('click', runScrape);
+    function openReview(id) {
+      window.open(`/snapshot/${id}`, '_blank', 'noopener');
+    }
+    document.querySelector('#runsTable').addEventListener('click', async (event) => {
+      const target = event.target;
+      const deleteButton = target.closest('[data-delete]');
+      if (deleteButton) {
+        event.stopPropagation();
+        try { await deleteRun(deleteButton.dataset.delete); } catch (error) { showNotice(error instanceof Error ? error.message : String(error), 'error'); }
+        return;
+      }
+      const reviewButton = target.closest('[data-review]');
+      const row = target.closest('[data-row]');
+      if (reviewButton) return openReview(reviewButton.dataset.review);
+      if (row) return openReview(row.dataset.row);
+    });
+    document.querySelector('#logoutButton').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      location.assign('/login');
+    });
+    document.querySelector('#exportLink').addEventListener('click', (event) => {
+      if (!lastReport) {
+        event.preventDefault();
+        showNotice('Tampilkan laporan terlebih dahulu sebelum membuka halaman cetak.', 'error');
+        return;
+      }
+      event.currentTarget.href = `/laporan?from=${encodeURIComponent(lastReport.from)}&to=${encodeURIComponent(lastReport.to)}`;
+    });
+
+    loadReports();
+  </script>
+</BaseLayout>
