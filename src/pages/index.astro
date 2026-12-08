@@ -33,7 +33,7 @@ if (!admin) return Astro.redirect('/login');
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label class="text-sm font-medium text-slate-700">Dari tanggal<input id="fromDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
             <label class="text-sm font-medium text-slate-700">Sampai tanggal<input id="toDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
-            <button id="filterButton" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Tampilkan</button>
+            <a id="monthlyReportLink" href="/laporan" target="_blank" rel="noopener" class="inline-flex items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100">Cetak laporan bulanan</a>
           </div>
         </div>
         <div class="mb-3 flex flex-wrap gap-4 text-xs text-slate-600"><span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span>Temuan web</span><span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Temuan gambar</span></div>
@@ -61,24 +61,29 @@ if (!admin) return Astro.redirect('/login');
   </main>
 
   <script lang="ts">
-    import('chart.js/auto').then(({ default: ChartModule }) => {
-      window.ChartModule = ChartModule;
-      if (window.pendingDailyChartData) renderDailyChart(window.pendingDailyChartData);
-    }).catch((error) => {
-      console.error('Daily chart failed to load:', error);
-    });
+    const chartModulePromise = import('chart.js/auto').then(({ default: ChartModule }) => ChartModule);
 
     const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
     const chartDateFormatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', timeZone: 'Asia/Jakarta' });
     const numberFormatter = new Intl.NumberFormat('id-ID');
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    const currentMonth = today.slice(0, 7);
     const fromInput = document.querySelector('#fromDate');
     const toInput = document.querySelector('#toDate');
     const notice = document.querySelector('#notice');
     let dailyChart = null;
+    let chartModule = null;
 
-    fromInput.value = today;
-    toInput.value = today;
+    fromInput.value = `${currentMonth}-01`;
+    toInput.value = new Date(Number(currentMonth.slice(0, 4)), Number(currentMonth.slice(5, 7)), 0).toISOString().slice(0, 10);
+    const monthlyReportLink = document.querySelector('#monthlyReportLink');
+
+    function updateMonthlyReportLink() {
+      monthlyReportLink.href = `/laporan?from=${encodeURIComponent(fromInput.value)}&to=${encodeURIComponent(toInput.value)}`;
+    }
+    updateMonthlyReportLink();
+    fromInput.addEventListener('change', updateMonthlyReportLink);
+    toInput.addEventListener('change', updateMonthlyReportLink);
 
     function showNotice(message, kind = 'info') {
       notice.textContent = message;
@@ -108,8 +113,8 @@ if (!admin) return Astro.redirect('/login');
       chartEmpty.classList.toggle('hidden', daily.length !== 0);
       chartContainer.classList.toggle('hidden', daily.length === 0);
       if (dailyChart) dailyChart.destroy();
-      if (window.ChartModule && daily.length > 0) {
-        dailyChart = new window.ChartModule(canvas, {
+      if (chartModule && daily.length > 0) {
+        dailyChart = new chartModule(canvas, {
           type: 'line',
           data: {
             labels: daily.map((entry) => chartDateFormatter.format(new Date(`${String(entry.run_date).slice(0, 10)}T00:00:00+07:00`))),
@@ -151,9 +156,6 @@ if (!admin) return Astro.redirect('/login');
     }
 
     async function loadReports() {
-      const button = document.querySelector('#filterButton');
-      button.disabled = true;
-      button.textContent = 'Memuat…';
       try {
         const query = new URLSearchParams({ from: fromInput.value, to: toInput.value });
         const response = await api(`/api/reports?${query}`);
@@ -163,9 +165,6 @@ if (!admin) return Astro.redirect('/login');
         showNotice(`Statistik ${data.from} sampai ${data.to} berhasil dimuat.`, 'success');
       } catch (error) {
         showNotice(error instanceof Error ? error.message : String(error), 'error');
-      } finally {
-        button.disabled = false;
-        button.textContent = 'Tampilkan';
       }
     }
 
@@ -197,7 +196,8 @@ if (!admin) return Astro.redirect('/login');
       await loadReports();
     }
 
-    document.querySelector('#filterButton').addEventListener('click', loadReports);
+    fromInput.addEventListener('change', loadReports);
+    toInput.addEventListener('change', loadReports);
     document.querySelector('#scrapeButton').addEventListener('click', runScrape);
     function openReview(id) {
       window.open(`/snapshot/${id}`, '_blank', 'noopener');
@@ -219,6 +219,12 @@ if (!admin) return Astro.redirect('/login');
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       location.assign('/login');
     });
-    loadReports();
+    chartModulePromise.then((ChartModule) => {
+      chartModule = ChartModule;
+      return loadReports();
+    }).catch((error) => {
+      console.error('Daily chart failed to load:', error);
+      showNotice('Grafik statistik harian gagal dimuat. Silakan muat ulang halaman.', 'error');
+    });
   </script>
 </BaseLayout>
