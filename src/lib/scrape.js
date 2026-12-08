@@ -75,7 +75,7 @@ async function finalizeRun(sql, runId, triggeredBy) {
   const [run] = await sql`SELECT error, metadata FROM scrape_runs WHERE id = ${runId} LIMIT 1`;
   const errors = run?.error ? String(run.error).split("\n").filter(Boolean) : [];
   const succeeded = counts.web_count + counts.image_count > 0;
-  const status = errors.length === 0 ? "completed" : succeeded ? "partial" : "failed";
+  const status = succeeded || errors.length === 0 ? "completed" : "failed";
   const metadata = { ...(run?.metadata ?? {}), triggeredBy, lastFinalizedAt: new Date().toISOString() };
   await sql`
     UPDATE scrape_runs
