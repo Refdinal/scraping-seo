@@ -30,32 +30,24 @@ if (!admin) return Astro.redirect('/login');
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label class="text-sm font-medium text-slate-700">Dari tanggal<input id="fromDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
             <label class="text-sm font-medium text-slate-700">Sampai tanggal<input id="toDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
-            <button id="filterButton" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Tampilkan</button>
-            <button id="scrapeButton" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Jalankan scraping</button>
           </div>
         </div>
         <p id="notice" role="status" class="mt-4 hidden rounded-lg px-4 py-3 text-sm"></p>
       </section>
 
-      <section class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ringkasan temuan">
-        <article class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm"><p class="text-sm text-emerald-700">Temuan web</p><p id="totalWeb" class="mt-2 text-3xl font-bold text-emerald-800">—</p></article>
-        <article class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm"><p class="text-sm text-emerald-700">Temuan gambar</p><p id="totalImage" class="mt-2 text-3xl font-bold text-emerald-800">—</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Snapshot</p><p id="runCount" class="mt-2 text-3xl font-bold text-slate-900">—</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Estimasi Google</p><p id="estimateCount" class="mt-2 text-3xl font-bold text-slate-900">—</p></article>
-      </section>
-
-      <div class="mb-7 grid gap-4 lg:grid-cols-2">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <h2 class="mb-1 text-lg font-semibold text-slate-900">Statistik kata kunci</h2>
-          <p class="mb-4 text-sm text-slate-500">Jumlah temuan per kata kunci.</p>
-          <div id="keywordStats" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"></div>
-        </section>
-      </div>
-
       <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div><h2 class="text-lg font-semibold text-slate-900">Penilaian snapshot</h2><p class="mt-1 text-sm text-slate-500">Klik baris untuk masuk ke penilaian dan hapus hasil yang bukan temuan.</p></div>
-          <a id="exportLink" href="/laporan" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100">Buka laporan cetak</a>
+        <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 class="text-lg font-semibold text-slate-900">Penilaian snapshot</h2><p class="mt-1 text-sm text-slate-500">Klik baris untuk masuk ke penilaian dan hapus hasil yang bukan temuan.</p></div>
+            <a id="exportLink" href="/laporan" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100">Buka laporan cetak</a>
+          </div>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label class="text-sm font-medium text-slate-700">Dari tanggal<input id="fromDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
+              <label class="text-sm font-medium text-slate-700">Sampai tanggal<input id="toDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
+              <button id="filterButton" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Tampilkan</button>
+            </div>
+          </div>
         </div>
         <div class="overflow-x-auto">
           <table class="min-w-full text-left text-sm">
@@ -66,12 +58,15 @@ if (!admin) return Astro.redirect('/login');
         <div id="emptyState" class="hidden px-6 py-12 text-center"><p class="font-semibold text-slate-700">Belum ada snapshot dalam rentang ini.</p><p class="mt-1 text-sm text-slate-500">Jalankan scraping untuk membuat laporan pertama.</p></div>
         <p id="tableFootnote" class="px-5 py-3 text-xs text-slate-400 sm:px-6"></p>
       </section>
+      <section class="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div><h2 class="font-semibold text-slate-900">Monitoring baru</h2><p class="mt-1 text-sm text-slate-500">Jalankan pencarian web dan gambar untuk membuat snapshot terbaru.</p></div>
+        <button id="scrapeButton" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Jalankan scraping</button>
+      </section>
       <footer class="py-6 text-center text-xs text-slate-400">Laporan keamanan siber · Asia/Jakarta (WIB)</footer>
     </div>
   </main>
 
   <script lang="ts">
-    const keywords = ['slot', 'gacor', 'maxwin', 'toto', 'aborsi'];
     const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
     const numberFormatter = new Intl.NumberFormat('id-ID');
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
@@ -106,19 +101,6 @@ if (!admin) return Astro.redirect('/login');
 
     function renderReport(report) {
       lastReport = report;
-      document.querySelector('#totalWeb').textContent = numberFormatter.format(Number(report.totals.web_count));
-      document.querySelector('#totalImage').textContent = numberFormatter.format(Number(report.totals.image_count));
-      document.querySelector('#runCount').textContent = numberFormatter.format(Number(report.totals.run_count));
-      document.querySelector('#estimateCount').textContent = numberFormatter.format(Number(report.totals.web_google_estimate));
-
-      const byKeyword = new Map(report.byKeyword.map((entry) => [entry.keyword, entry]));
-      document.querySelector('#keywordStats').innerHTML = keywords.map((keyword) => {
-        const entry = byKeyword.get(keyword) ?? { count: 0 };
-        return `
-        <article class="rounded-xl bg-slate-50 p-4"><span class="text-sm font-medium text-slate-600">${keyword}</span>
-          <p class="mt-1 text-2xl font-bold text-emerald-700">${numberFormatter.format(Number(entry.count))} <span class="text-xs font-normal text-slate-400">temuan</span></p></article>`;
-      }).join('');
-
       const body = document.querySelector('#runsTable');
       document.querySelector('#emptyState').classList.toggle('hidden', report.runs.length !== 0);
       document.querySelector('#tableFootnote').textContent = report.runs.length === 200 ? 'Menampilkan maksimal 200 snapshot terbaru untuk rentang ini.' : `${report.runs.length} snapshot ditampilkan.`;
