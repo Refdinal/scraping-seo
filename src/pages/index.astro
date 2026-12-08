@@ -61,8 +61,6 @@ if (!admin) return Astro.redirect('/login');
   </main>
 
   <script lang="ts">
-    const chartModulePromise = import('chart.js/auto').then(({ default: ChartModule }) => ChartModule);
-
     const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
     const chartDateFormatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', timeZone: 'Asia/Jakarta' });
     const numberFormatter = new Intl.NumberFormat('id-ID');
@@ -72,7 +70,6 @@ if (!admin) return Astro.redirect('/login');
     const toInput = document.querySelector('#toDate');
     const notice = document.querySelector('#notice');
     let dailyChart = null;
-    let chartModule = null;
 
     fromInput.value = `${currentMonth}-01`;
     toInput.value = new Date(Number(currentMonth.slice(0, 4)), Number(currentMonth.slice(5, 7)), 0).toISOString().slice(0, 10);
@@ -113,8 +110,8 @@ if (!admin) return Astro.redirect('/login');
       chartEmpty.classList.toggle('hidden', daily.length !== 0);
       chartContainer.classList.toggle('hidden', daily.length === 0);
       if (dailyChart) dailyChart.destroy();
-      if (chartModule && daily.length > 0) {
-        dailyChart = new chartModule(canvas, {
+      if (daily.length > 0 && window.Chart) {
+        dailyChart = new window.Chart(canvas, {
           type: 'line',
           data: {
             labels: daily.map((entry) => chartDateFormatter.format(new Date(`${String(entry.run_date).slice(0, 10)}T00:00:00+07:00`))),
@@ -219,12 +216,13 @@ if (!admin) return Astro.redirect('/login');
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       location.assign('/login');
     });
-    chartModulePromise.then((ChartModule) => {
-      chartModule = ChartModule;
-      return loadReports();
-    }).catch((error) => {
-      console.error('Daily chart failed to load:', error);
-      showNotice('Grafik statistik harian gagal dimuat. Silakan muat ulang halaman.', 'error');
-    });
+    const chartScript = document.createElement('script');
+    chartScript.src = '/api/chart';
+    chartScript.onload = () => loadReports();
+    chartScript.onerror = () => {
+      showNotice('Grafik statistik harian gagal dimuat.', 'error');
+      loadReports();
+    };
+    document.head.append(chartScript);
   </script>
 </BaseLayout>
