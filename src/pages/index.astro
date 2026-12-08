@@ -61,7 +61,12 @@ if (!admin) return Astro.redirect('/login');
   </main>
 
   <script lang="ts">
-    import Chart from 'chart.js/auto';
+    import('chart.js/auto').then(({ default: ChartModule }) => {
+      window.ChartModule = ChartModule;
+      if (window.pendingDailyChartData) renderDailyChart(window.pendingDailyChartData);
+    }).catch((error) => {
+      console.error('Daily chart failed to load:', error);
+    });
 
     const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
     const chartDateFormatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', timeZone: 'Asia/Jakarta' });
@@ -96,16 +101,15 @@ if (!admin) return Astro.redirect('/login');
       return `<span class="rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status] ?? 'bg-slate-100 text-slate-600'}">${labels[status] ?? status}</span>`;
     }
 
-    function renderReport(report) {
-      const daily = report.daily ?? [];
+    function renderDailyChart(daily) {
       const canvas = document.querySelector('#dailyChart');
       const chartEmpty = document.querySelector('#chartEmpty');
       const chartContainer = canvas.parentElement;
       chartEmpty.classList.toggle('hidden', daily.length !== 0);
       chartContainer.classList.toggle('hidden', daily.length === 0);
       if (dailyChart) dailyChart.destroy();
-      if (daily.length > 0) {
-        dailyChart = new Chart(canvas, {
+      if (window.ChartModule && daily.length > 0) {
+        dailyChart = new window.ChartModule(canvas, {
           type: 'line',
           data: {
             labels: daily.map((entry) => chartDateFormatter.format(new Date(`${String(entry.run_date).slice(0, 10)}T00:00:00+07:00`))),
@@ -126,6 +130,12 @@ if (!admin) return Astro.redirect('/login');
           },
         });
       }
+    }
+
+    function renderReport(report) {
+      const daily = report.daily ?? [];
+      window.pendingDailyChartData = daily;
+      renderDailyChart(daily);
       const body = document.querySelector('#runsTable');
       document.querySelector('#emptyState').classList.toggle('hidden', report.runs.length !== 0);
       document.querySelector('#tableFootnote').textContent = report.runs.length === 200 ? 'Menampilkan maksimal 200 snapshot terbaru untuk rentang ini.' : `${report.runs.length} snapshot ditampilkan.`;
