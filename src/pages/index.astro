@@ -21,32 +21,30 @@ if (!admin) return Astro.redirect('/login');
         </div>
       </header>
 
+      <section class="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div><h2 class="font-semibold text-slate-900">Monitoring baru</h2><p class="mt-1 text-sm text-slate-500">Jalankan pencarian web dan gambar untuk membuat snapshot terbaru.</p></div>
+        <button id="scrapeButton" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Jalankan scraping</button>
+      </section>
+      <p id="notice" role="status" class="mb-6 hidden rounded-lg px-4 py-3 text-sm"></p>
+
       <section class="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 class="text-lg font-semibold text-slate-900">Filter laporan</h2>
-            <p class="mt-1 text-sm text-slate-500">Pilih rentang tanggal untuk menggabungkan statistik dari seluruh snapshot.</p>
-          </div>
+        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div><h2 class="text-lg font-semibold text-slate-900">Statistik harian</h2><p class="mt-1 text-sm text-slate-500">Jumlah temuan web dan gambar per hari.</p></div>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label class="text-sm font-medium text-slate-700">Dari tanggal<input id="fromDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
             <label class="text-sm font-medium text-slate-700">Sampai tanggal<input id="toDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
+            <button id="filterButton" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Tampilkan</button>
           </div>
         </div>
-        <p id="notice" role="status" class="mt-4 hidden rounded-lg px-4 py-3 text-sm"></p>
+        <div class="mb-3 flex flex-wrap gap-4 text-xs text-slate-600"><span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-blue-600"></span>Temuan web</span><span class="inline-flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>Temuan gambar</span></div>
+        <div class="h-72 w-full"><canvas id="dailyChart" aria-label="Grafik garis jumlah temuan harian" role="img"></canvas></div>
+        <p id="chartEmpty" class="hidden py-10 text-center text-sm text-slate-500">Belum ada data snapshot pada rentang tanggal ini.</p>
       </section>
 
       <section class="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div><h2 class="text-lg font-semibold text-slate-900">Penilaian snapshot</h2><p class="mt-1 text-sm text-slate-500">Klik baris untuk masuk ke penilaian dan hapus hasil yang bukan temuan.</p></div>
-            <a id="exportLink" href="/laporan" target="_blank" rel="noopener" class="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 hover:bg-blue-100">Buka laporan cetak</a>
-          </div>
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <label class="text-sm font-medium text-slate-700">Dari tanggal<input id="fromDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
-              <label class="text-sm font-medium text-slate-700">Sampai tanggal<input id="toDate" type="date" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800" /></label>
-              <button id="filterButton" class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Tampilkan</button>
-            </div>
           </div>
         </div>
         <div class="overflow-x-auto">
@@ -58,22 +56,21 @@ if (!admin) return Astro.redirect('/login');
         <div id="emptyState" class="hidden px-6 py-12 text-center"><p class="font-semibold text-slate-700">Belum ada snapshot dalam rentang ini.</p><p class="mt-1 text-sm text-slate-500">Jalankan scraping untuk membuat laporan pertama.</p></div>
         <p id="tableFootnote" class="px-5 py-3 text-xs text-slate-400 sm:px-6"></p>
       </section>
-      <section class="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div><h2 class="font-semibold text-slate-900">Monitoring baru</h2><p class="mt-1 text-sm text-slate-500">Jalankan pencarian web dan gambar untuk membuat snapshot terbaru.</p></div>
-        <button id="scrapeButton" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Jalankan scraping</button>
-      </section>
       <footer class="py-6 text-center text-xs text-slate-400">Laporan keamanan siber · Asia/Jakarta (WIB)</footer>
     </div>
   </main>
 
   <script lang="ts">
+    import Chart from 'chart.js/auto';
+
     const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+    const chartDateFormatter = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', timeZone: 'Asia/Jakarta' });
     const numberFormatter = new Intl.NumberFormat('id-ID');
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
     const fromInput = document.querySelector('#fromDate');
     const toInput = document.querySelector('#toDate');
     const notice = document.querySelector('#notice');
-    let lastReport = null;
+    let dailyChart = null;
 
     fromInput.value = today;
     toInput.value = today;
@@ -100,13 +97,41 @@ if (!admin) return Astro.redirect('/login');
     }
 
     function renderReport(report) {
-      lastReport = report;
+      const daily = report.daily ?? [];
+      const canvas = document.querySelector('#dailyChart');
+      const chartEmpty = document.querySelector('#chartEmpty');
+      const chartContainer = canvas.parentElement;
+      chartEmpty.classList.toggle('hidden', daily.length !== 0);
+      chartContainer.classList.toggle('hidden', daily.length === 0);
+      if (dailyChart) dailyChart.destroy();
+      if (daily.length > 0) {
+        dailyChart = new Chart(canvas, {
+          type: 'line',
+          data: {
+            labels: daily.map((entry) => chartDateFormatter.format(new Date(`${String(entry.run_date).slice(0, 10)}T00:00:00+07:00`))),
+            datasets: [
+              { label: 'Temuan web', data: daily.map((entry) => Number(entry.web_count)), borderColor: '#2563eb', backgroundColor: '#2563eb', tension: 0.3, fill: false },
+              { label: 'Temuan gambar', data: daily.map((entry) => Number(entry.image_count)), borderColor: '#10b981', backgroundColor: '#10b981', tension: 0.3, fill: false },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0 } },
+              x: { grid: { display: false } },
+            },
+          },
+        });
+      }
       const body = document.querySelector('#runsTable');
       document.querySelector('#emptyState').classList.toggle('hidden', report.runs.length !== 0);
       document.querySelector('#tableFootnote').textContent = report.runs.length === 200 ? 'Menampilkan maksimal 200 snapshot terbaru untuk rentang ini.' : `${report.runs.length} snapshot ditampilkan.`;
       body.innerHTML = report.runs.map((run) => `
         <tr data-row="${run.id}" class="cursor-pointer hover:bg-blue-50/60">
-          <td class="whitespace-nowrap px-5 py-4 font-medium text-slate-800">${dateFormatter.format(new Date(run.started_at))}<span class="mt-1 block text-xs text-slate-400">ID #${run.id} · klik untuk penilaian</span></td>
+          <td class="whitespace-nowrap px-5 py-4 font-medium text-slate-800">${dateFormatter.format(new Date(run.started_at))}<span class="mt-1 block text-xs text-slate-400">ID #${run.id} · klik untuk penilaian</span><a href="/laporan?from=${encodeURIComponent(String(run.run_date).slice(0, 10))}&to=${encodeURIComponent(String(run.run_date).slice(0, 10))}" target="_blank" rel="noopener" class="mt-2 inline-block text-xs font-semibold text-blue-700 hover:underline">Cetak laporan tanggal ini</a></td>
           <td class="px-5 py-4">${statusBadge(run.status)}</td>
           <td class="px-5 py-4 tabular-nums font-semibold text-emerald-700">${numberFormatter.format(run.web_count)}</td>
           <td class="px-5 py-4 tabular-nums font-semibold text-emerald-700">${numberFormatter.format(run.image_count)}</td>
@@ -184,15 +209,6 @@ if (!admin) return Astro.redirect('/login');
       await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
       location.assign('/login');
     });
-    document.querySelector('#exportLink').addEventListener('click', (event) => {
-      if (!lastReport) {
-        event.preventDefault();
-        showNotice('Tampilkan laporan terlebih dahulu sebelum membuka halaman cetak.', 'error');
-        return;
-      }
-      event.currentTarget.href = `/laporan?from=${encodeURIComponent(lastReport.from)}&to=${encodeURIComponent(lastReport.to)}`;
-    });
-
     loadReports();
   </script>
 </BaseLayout>

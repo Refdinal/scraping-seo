@@ -39,6 +39,16 @@ export async function GET(context) {
       WHERE run_date >= ${from}::date AND run_date <= ${through}::date
     `;
 
+    const daily = await sql`
+      SELECT run_date,
+             COALESCE(SUM(web_count), 0)::int AS web_count,
+             COALESCE(SUM(image_count), 0)::int AS image_count
+      FROM scrape_runs
+      WHERE run_date >= ${from}::date AND run_date <= ${through}::date
+      GROUP BY run_date
+      ORDER BY run_date
+    `;
+
     const byKeyword = await sql`
       SELECT keyword, COUNT(*)::int AS count
       FROM (
@@ -52,7 +62,7 @@ export async function GET(context) {
       ) grouped
       GROUP BY keyword
     `;
-    return jsonResponse({ from: fromParam, to: toParam, totals, byKeyword, runs });
+    return jsonResponse({ from: fromParam, to: toParam, totals, daily, byKeyword, runs });
   } catch (error) {
     console.error('Reports query failed:', error);
     return jsonResponse({ error: 'Tidak dapat membaca laporan dari database.' }, 500);
