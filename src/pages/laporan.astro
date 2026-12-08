@@ -159,33 +159,32 @@ const narrative = totalFindings === 0
         <p class="meta">Periode: {scope}</p>
       </header>
 
-      {isMonthlyRange ? (
-        <p class="meta">{narrative}</p>
-      ) : (
-        <>
-          <h2>Ringkasan Temuan</h2>
-          <table>
-            <thead>
-              <tr><th>Tanggal</th><th class="num">Temuan</th></tr>
-            </thead>
-            <tbody>
-              {orderedDays.length === 0 ? (
-                <tr><td colspan="2" class="empty">Tidak ada temuan pada periode ini.</td></tr>
-              ) : (
-                orderedDays.map((group) => (
-                  <tr>
-                    <td>{formatday(group.day)}</td>
-                    <td class="num">{group.total}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-            <tfoot>
-              <tr><td>Total temuan</td><td class="num">{totalFindings}</td></tr>
-            </tfoot>
-          </table>
-          <p class="meta">Rincian: temuan web {totalWeb}, temuan gambar {totalImage}.</p>
+      <h2>Ringkasan Temuan</h2>
+      <table>
+        <thead>
+          <tr><th>Tanggal</th><th class="num">Temuan</th></tr>
+        </thead>
+        <tbody>
+          {orderedDays.length === 0 ? (
+            <tr><td colspan="2" class="empty">Tidak ada temuan pada periode ini.</td></tr>
+          ) : (
+            orderedDays.map((group) => (
+              <tr>
+                <td>{formatday(group.day)}</td>
+                <td class="num">{group.total}</td>
+              </tr>
+            ))
+          )}
+        </tbody>
+        <tfoot>
+          <tr><td>Total temuan</td><td class="num">{totalFindings}</td></tr>
+        </tfoot>
+      </table>
+      <p class="meta">Rincian: temuan web {totalWeb}, temuan gambar {totalImage}.</p>
+      {isMonthlyRange && <p class="meta">{narrative}</p>}
 
+      {!isMonthlyRange && (
+        <>
           <h2>Lampiran Insiden per Tanggal</h2>
           {orderedDays.filter((group) => group.total > 0).length === 0 ? (
             <p class="empty">Tidak ada insiden yang dilampirkan.</p>
