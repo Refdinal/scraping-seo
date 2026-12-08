@@ -89,7 +89,10 @@ const safeUrl = (value) => {
   }
 };
 const scope = from === to ? formatday(from) : `tanggal ${formatday(from)} sampai tanggal ${formatday(to)}`;
-const generatedAt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date());
+const isMonthlyRange = from !== to;
+const narrative = totalFindings === 0
+  ? `Pada tanggal ${formatday(from)} sampai tanggal ${formatday(to)} tidak ditemukan SEO konten judi online pada domain padang.go.id.`
+  : `Pada tanggal ${formatday(from)} sampai tanggal ${formatday(to)} ditemukan ${totalFindings} temuan yang memuat konten judi online pada domain padang.go.id.`;
 ---
 <!doctype html>
 <html lang="id">
@@ -154,37 +157,40 @@ const generatedAt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeSt
       <header class="report-head">
         <h1>Laporan Monitoring SEO Google<br />Pemerintah Kota Padang</h1>
         <p class="meta">Periode: {scope}</p>
-        <p class="meta">Dibuat: {generatedAt} · Zona waktu Asia/Jakarta (WIB)</p>
       </header>
 
-      <h2>Ringkasan Temuan</h2>
-      <table>
-        <thead>
-          <tr><th>Tanggal</th><th class="num">Temuan</th></tr>
-        </thead>
-        <tbody>
-          {orderedDays.length === 0 ? (
-            <tr><td colspan="2" class="empty">Tidak ada temuan pada periode ini.</td></tr>
-          ) : (
-            orderedDays.map((group) => (
-              <tr>
-                <td>{formatday(group.day)}</td>
-                <td class="num">{group.total}</td>
-              </tr>
-            ))
-          )}
-        </tbody>
-        <tfoot>
-          <tr><td>Total temuan</td><td class="num">{totalFindings}</td></tr>
-        </tfoot>
-      </table>
-      <p class="meta">Rincian: temuan web {totalWeb}, temuan gambar {totalImage}.</p>
-
-      <h2>Lampiran Insiden per Tanggal</h2>
-      {orderedDays.filter((group) => group.total > 0).length === 0 ? (
-        <p class="empty">Tidak ada insiden yang dilampirkan.</p>
+      {isMonthlyRange ? (
+        <p class="meta">{narrative}</p>
       ) : (
-        orderedDays.filter((group) => group.total > 0).map((group) => (
+        <>
+          <h2>Ringkasan Temuan</h2>
+          <table>
+            <thead>
+              <tr><th>Tanggal</th><th class="num">Temuan</th></tr>
+            </thead>
+            <tbody>
+              {orderedDays.length === 0 ? (
+                <tr><td colspan="2" class="empty">Tidak ada temuan pada periode ini.</td></tr>
+              ) : (
+                orderedDays.map((group) => (
+                  <tr>
+                    <td>{formatday(group.day)}</td>
+                    <td class="num">{group.total}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            <tfoot>
+              <tr><td>Total temuan</td><td class="num">{totalFindings}</td></tr>
+            </tfoot>
+          </table>
+          <p class="meta">Rincian: temuan web {totalWeb}, temuan gambar {totalImage}.</p>
+
+          <h2>Lampiran Insiden per Tanggal</h2>
+          {orderedDays.filter((group) => group.total > 0).length === 0 ? (
+            <p class="empty">Tidak ada insiden yang dilampirkan.</p>
+          ) : (
+            orderedDays.filter((group) => group.total > 0).map((group) => (
           <section class="incident">
             <div class="incident-head">{formatday(group.day)} — {group.total} temuan</div>
             {group.web.length > 0 && (
@@ -226,7 +232,9 @@ const generatedAt = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeSt
               </>
             )}
           </section>
-        ))
+            ))
+          )}
+        </>
       )}
 
       <div class="sign">
